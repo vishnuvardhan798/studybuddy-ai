@@ -1,8 +1,23 @@
 from fastapi.testclient import TestClient
 
+from app.db import mongo
 from app.main import app
 
 client = TestClient(app)  # no `with`: skips lifespan, so no MongoDB needed
+
+
+def test_local_mongodb_connection_does_not_enable_tls(monkeypatch):
+    client_options = {}
+
+    def create_client(uri, **kwargs):
+        client_options.update(uri=uri, **kwargs)
+        return object()
+
+    monkeypatch.setattr(mongo.settings, "mongo_uri", "mongodb://localhost:27017")
+    monkeypatch.setattr(mongo, "AsyncMongoClient", create_client)
+    mongo.connect()
+
+    assert client_options == {"uri": "mongodb://localhost:27017", "tz_aware": True}
 
 
 def test_health():

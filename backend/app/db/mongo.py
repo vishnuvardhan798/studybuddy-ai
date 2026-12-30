@@ -1,4 +1,5 @@
 import logging
+from urllib.parse import parse_qs, urlsplit
 
 from pymongo import ASCENDING, AsyncMongoClient
 
@@ -12,12 +13,20 @@ _client: AsyncMongoClient | None = None
 def connect() -> None:
     global _client
     kwargs = {"tz_aware": True}
-    try:
-        import certifi
-        kwargs["tlsCAFile"] = certifi.where()
-    except ImportError:
-        pass
-    _client = AsyncMongoClient(settings.mongo_uri, **kwargs)
+    uri = settings.mongo_uri
+    query = parse_qs(urlsplit(uri).query)
+    tls_enabled = uri.lower().startswith("mongodb+srv://") or any(
+        value.lower() == "true"
+        for option in ("tls", "ssl")
+        for value in query.get(option, [])
+    )
+    if tls_enabled:
+        try:
+            import certifi
+            kwargs["tlsCAFile"] = certifi.where()
+        except ImportError:
+            pass
+    _client = AsyncMongoClient(uri, **kwargs)
 
 
 async def close() -> None:
